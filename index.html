@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LaserMapper">
+<title>LaserMapper</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root {
+  --bg:      #0f1117;
+  --surface: #181c27;
+  --card:    #1e2333;
+  --border:  rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --text:    #f0f0f0;
+  --muted:   #8890a4;
+  --blue:    #378ADD;
+  --blue-dk: #185FA5;
+  --orange:  #D85A30;
+  --green:   #1D9E75;
+  --amber:   #EF9F27;
+  --danger:  #E24B4A;
+  --r:       12px;
+  --r-sm:    8px;
+  --safe-b:  env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;overflow:hidden}
+
+/* ─── Header ─────────────────────────────── */
+header{
+  display:flex;align-items:center;gap:10px;
+  padding:14px 16px max(14px, env(safe-area-inset-top));
+  background:var(--surface);border-bottom:0.5px solid var(--border);
+  flex-shrink:0;
+}
+header h1{font-size:17px;font-weight:600;letter-spacing:-.3px;flex:1}
+header h1 span{color:var(--blue);font-weight:700}
+#bt-pill{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 12px;border-radius:20px;
+  border:0.5px solid var(--border2);background:var(--card);
+  font-size:12px;font-weight:500;cursor:pointer;
+  transition:background .15s;user-select:none;
+}
+#bt-pill:active{background:var(--border2)}
+#bt-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:background .3s;flex-shrink:0}
+#bt-dot.on{background:var(--green)}
+#bt-dot.scan{background:var(--amber);animation:blink .6s ease-in-out infinite alternate}
+@keyframes blink{to{opacity:.2}}
+#model-badge{font-size:10px;padding:2px 7px;border-radius:10px;background:rgba(55,138,221,0.18);color:var(--blue);font-weight:600;margin-left:4px}
+
+/* ─── Tab bar ────────────────────────────── */
+#tabs{
+  display:flex;background:var(--surface);border-bottom:0.5px solid var(--border);flex-shrink:0;
+}
+.tab{
+  flex:1;padding:12px 6px;text-align:center;font-size:12px;font-weight:500;
+  color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;
+  transition:color .15s,border-color .15s;
+}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.tab svg{display:block;margin:0 auto 3px;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ─── Scrollable content ─────────────────── */
+#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.view{display:none;padding:12px}
+.view.active{display:block}
+
+/* ─── Cards / sections ───────────────────── */
+.card{
+  background:var(--card);border:0.5px solid var(--border);
+  border-radius:var(--r);padding:14px;margin-bottom:10px;
+}
+.section-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px;font-weight:600}
+
+/* ─── Inputs ─────────────────────────────── */
+.input-row{display:flex;gap:8px;margin-bottom:10px}
+.field{flex:1;display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11px;color:var(--muted);font-weight:500}
+.field input{
+  width:100%;padding:11px 12px;font-size:16px;font-weight:500;
+  background:var(--surface);border:0.5px solid var(--border2);
+  border-radius:var(--r-sm);color:var(--text);
+  transition:border-color .15s;outline:none;
+}
+.field input:focus{border-color:var(--blue)}
+.field input::placeholder{color:var(--muted);font-weight:400}
+
+/* ─── Buttons ────────────────────────────── */
+.btn{
+  padding:12px 16px;border:0.5px solid var(--border2);border-radius:var(--r-sm);
+  background:transparent;color:var(--text);font-size:14px;font-weight:500;
+  cursor:pointer;transition:background .12s,transform .1s;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:46px;
+}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--blue-dk);color:#E6F1FB;border-color:var(--blue-dk)}
+.btn-primary:active{background:#0F5494}
+.btn-ghost{color:var(--muted)}
+.btn-danger{color:var(--danger);border-color:rgba(226,75,74,0.3)}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+.btn-sm{padding:8px 12px;font-size:12px;min-height:36px}
+
+/* ─── BT measure flash ───────────────────── */
+#measure-flash{
+  display:none;align-items:center;justify-content:center;gap:10px;
+  padding:14px;border-radius:var(--r);margin-bottom:10px;
+  background:rgba(29,158,117,0.15);border:0.5px solid rgba(29,158,117,0.4);
+  font-size:22px;font-weight:700;color:var(--green);
+}
+#measure-flash.show{display:flex}
+#measure-flash small{font-size:12px;font-weight:400;color:var(--muted)}
+
+/* ─── Canvas plan ────────────────────────── */
+#canvas-wrap{
+  position:relative;background:var(--surface);
+  border-radius:var(--r);overflow:hidden;margin-bottom:10px;
+}
+#plan-cv{display:block;width:100%}
+
+/* ─── Mode toggles ───────────────────────── */
+#mode-bar{display:flex;gap:6px;margin-bottom:10px}
+.mode-btn{
+  flex:1;padding:8px;font-size:12px;font-weight:500;
+  background:var(--surface);border:0.5px solid var(--border2);
+  border-radius:var(--r-sm);color:var(--muted);cursor:pointer;
+  text-align:center;transition:all .15s;
+}
+.mode-btn.active{background:var(--blue-dk);color:#E6F1FB;border-color:var(--blue-dk)}
+
+/* ─── Stats bar ──────────────────────────── */
+#stats-bar{display:flex;gap:8px;margin-bottom:10px}
+.stat{
+  flex:1;background:var(--surface);border-radius:var(--r-sm);
+  padding:10px;text-align:center;border:0.5px solid var(--border);
+}
+.stat-val{font-size:20px;font-weight:600;color:var(--text)}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* ─── Point list ─────────────────────────── */
+#pt-list{display:flex;flex-direction:column;gap:6px}
+.pt-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;background:var(--surface);
+  border-radius:var(--r-sm);border:0.5px solid var(--border);
+}
+.pt-color{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.pt-lbl{font-size:14px;font-weight:600;min-width:22px}
+.pt-data{flex:1;font-size:12px;color:var(--muted)}
+.pt-coords{font-size:10px;color:var(--muted);opacity:.7}
+.pt-del{padding:5px 9px;font-size:11px;border-radius:6px;cursor:pointer;border:0.5px solid rgba(226,75,74,0.3);background:transparent;color:var(--danger)}
+
+/* ─── Projects list ──────────────────────── */
+.proj-item{
+  display:flex;align-items:center;gap:12px;
+  padding:14px;background:var(--surface);
+  border-radius:var(--r-sm);border:0.5px solid var(--border);margin-bottom:8px;cursor:pointer;
+}
+.proj-item:active{background:var(--border)}
+.proj-info{flex:1}
+.proj-name{font-size:15px;font-weight:500}
+.proj-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.proj-icon{width:40px;height:40px;border-radius:8px;background:rgba(55,138,221,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* ─── Export buttons ─────────────────────── */
+#export-bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+
+/* ─── Toast ──────────────────────────────── */
+#toast{
+  position:fixed;bottom:calc(70px + var(--safe-b));left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--card);border:0.5px solid var(--border2);border-radius:var(--r-sm);
+  padding:10px 18px;font-size:13px;font-weight:500;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:100;white-space:nowrap;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ─── Settings ───────────────────────────── */
+.setting-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 0;border-bottom:0.5px solid var(--border);
+}
+.setting-row:last-child{border-bottom:none}
+.setting-row label{font-size:14px}
+.setting-row small{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.toggle{position:relative;width:44px;height:26px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{
+  position:absolute;inset:0;background:var(--border2);border-radius:13px;
+  cursor:pointer;transition:background .2s;
+}
+.toggle-slider:before{
+  content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;
+  background:white;border-radius:50%;transition:transform .2s;
+}
+.toggle input:checked+.toggle-slider{background:var(--blue)}
+.toggle input:checked+.toggle-slider:before{transform:translateX(18px)}
+select.setting-sel{
+  background:var(--surface);border:0.5px solid var(--border2);border-radius:6px;
+  color:var(--text);padding:6px 10px;font-size:13px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>
+    <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
+  </svg>
+  <h1>Laser<span>Mapper</span></h1>
+  <div id="bt-pill" onclick="handleBT()" role="button" aria-label="Connexion Bluetooth">
+    <div id="bt-dot"></div>
+    <span id="bt-label">Connecter</span>
+    <span id="model-badge" style="display:none"></span>
+  </div>
+</header>
+
+<nav id="tabs" role="tablist">
+  <div class="tab active" onclick="showTab('releve')" role="tab" aria-selected="true">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="9"/><line x1="12" y1="15" x2="12" y2="21"/></svg>
+    Relevé
+  </div>
+  <div class="tab" onclick="showTab('plan')" role="tab">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+    Plan
+  </div>
+  <div class="tab" onclick="showTab('projets')" role="tab">
+    <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+    Projets
+  </div>
+  <div class="tab" onclick="showTab('reglages')" role="tab">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Réglages
+  </div>
+</nav>
+
+<div id="content">
+
+  <!-- ─── VUE RELEVÉ ─────────────────────── -->
+  <div class="view active" id="view-releve">
+
+    <div id="measure-flash" role="status" aria-live="polite">
+      <span id="flash-dist">—</span>
+      <small id="flash-unit">m</small>
+    </div>
+
+    <div class="card">
+      <div class="section-lbl">Saisie du point</div>
+      <div class="input-row">
+        <div class="field">
+          <label for="inp-dist">Distance (m)</label>
+          <input type="number" id="inp-dist" inputmode="decimal" step="0.001" min="0.001" max="165" placeholder="0.000">
+        </div>
+        <div class="field">
+          <label for="inp-angle">Angle (°)</label>
+          <input type="number" id="inp-angle" inputmode="decimal" step="0.1" min="0" max="359.9" placeholder="0.0">
+        </div>
+        <div class="field" style="max-width:80px">
+          <label for="inp-lbl">Label</label>
+          <input type="text" id="inp-lbl" maxlength="6" placeholder="A">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="addPoint()" style="flex:2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Ajouter
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="simulateMeasure()">Simuler GLM</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:12px 14px 10px">
+      <div class="section-lbl">Points relevés — <span id="pt-count">0</span></div>
+      <div id="pt-list"><p style="font-size:13px;color:var(--muted)">Aucun point. Connectez le GLM ou saisissez manuellement.</p></div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-ghost btn-sm" onclick="undoLast()">↩ Annuler dernier</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAll()">Effacer tout</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-lbl">Projet actif</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="field" style="flex:1">
+          <label for="proj-name">Nom du projet</label>
+          <input type="text" id="proj-name" placeholder="Ex: Salon RDC" value="Nouvelle pièce">
+        </div>
+        <button class="btn btn-sm" onclick="saveProject()" style="margin-top:20px">Sauvegarder</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ─── VUE PLAN ───────────────────────── -->
+  <div class="view" id="view-plan">
+    <div id="mode-bar">
+      <div class="mode-btn active" id="m-walls" onclick="setMode('walls')">Murs</div>
+      <div class="mode-btn" id="m-filled" onclick="setMode('filled')">Plan</div>
+      <div class="mode-btn" id="m-points" onclick="setMode('points')">Points</div>
+    </div>
+    <div id="canvas-wrap">
+      <canvas id="plan-cv" aria-label="Plan 2D de la pièce"></canvas>
+    </div>
+    <div id="stats-bar">
+      <div class="stat"><div class="stat-val" id="s-pts">0</div><div class="stat-lbl">Points</div></div>
+      <div class="stat"><div class="stat-val" id="s-area">—</div><div class="stat-lbl">m²</div></div>
+      <div class="stat"><div class="stat-val" id="s-perim">—</div><div class="stat-lbl">Périm. m</div></div>
+    </div>
+    <div id="export-bar">
+      <button class="btn btn-sm" onclick="doExport('svg')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        SVG
+      </button>
+      <button class="btn btn-sm" onclick="doExport('csv')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        CSV
+      </button>
+      <button class="btn btn-sm" onclick="doExport('dxf')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        DXF
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── VUE PROJETS ────────────────────── -->
+  <div class="view" id="view-projets">
+    <div class="card">
+      <div class="section-lbl">Projets sauvegardés</div>
+      <div id="proj-list"><p style="font-size:13px;color:var(--muted)">Aucun projet sauvegardé.</p></div>
+    </div>
+  </div>
+
+  <!-- ─── VUE RÉGLAGES ──────────────────── -->
+  <div class="view" id="view-reglages">
+    <div class="card">
+      <div class="section-lbl">Télémètre</div>
+      <div class="setting-row">
+        <div><label>Modèle</label><small>Protocole BLE utilisé</small></div>
+        <select class="setting-sel" id="sel-model" onchange="settings.model=this.value;saveSettings()">
+          <option value="GLM-165C">GLM-165C</option>
+          <option value="GLM-50C">GLM-50C (compat.)</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div><label>Unité distance</label></div>
+        <select class="setting-sel" id="sel-unit" onchange="settings.unit=this.value;saveSettings()">
+          <option value="m">Mètres (m)</option>
+          <option value="ft">Pieds (ft)</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-lbl">Affichage</div>
+      <div class="setting-row">
+        <div><label>Afficher dimensions</label><small>Longueur de chaque mur</small></div>
+        <label class="toggle"><input type="checkbox" id="tog-dims" checked onchange="settings.showDims=this.checked;saveSettings();draw()"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div><label>Grille</label></div>
+        <label class="toggle"><input type="checkbox" id="tog-grid" checked onchange="settings.showGrid=this.checked;saveSettings();draw()"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-lbl">À propos</div>
+      <div class="setting-row">
+        <div><label>LaserMapper v1.0</label><small>PWA — fonctionne hors ligne</small></div>
+      </div>
+      <div class="setting-row">
+        <div><label>Compatibilité</label><small>Chrome Android requis pour Bluetooth</small></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- #content -->
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// === bluetooth.js ===
+// Bosch GLM Bluetooth LE protocol handler
+// GLM-165C / GLM-50C — BLE GATT service
+
+const BOSCH_SERVICE_UUID      = '00005301-0000-0041-4c50-574953450000';
+const BOSCH_MEASURE_CHAR_UUID = '00005302-0000-0041-4c50-574953450000';
+const BOSCH_CMD_CHAR_UUID     = '00005303-0000-0041-4c50-574953450000';
+
+// Fallback UUIDs tentés sur certains firmware GLM-50C
+const FALLBACK_SERVICE        = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const FALLBACK_CHAR           = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+class BoschGLM {
+  constructor(onMeasure, onStatus) {
+    this.onMeasure = onMeasure;   // callback({distance, unit})
+    this.onStatus  = onStatus;    // callback(string)
+    this.device    = null;
+    this.server    = null;
+    this.measureChar = null;
+    this.cmdChar   = null;
+    this.connected = false;
+    this.model     = null;
+  }
+
+  async connect() {
+    if (!navigator.bluetooth) {
+      throw new Error('Web Bluetooth non supporté — utilisez Chrome sur Android');
+    }
+    this.onStatus('Recherche du télémètre…');
+
+    try {
+      this.device = await navigator.bluetooth.requestDevice({
+        filters: [
+          { namePrefix: 'GLM' },
+          { namePrefix: 'Bosch' },
+          { services: [BOSCH_SERVICE_UUID] }
+        ],
+        optionalServices: [BOSCH_SERVICE_UUID, FALLBACK_SERVICE]
+      });
+    } catch (e) {
+      // Essai sans filtre de service si refusé
+      this.device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [BOSCH_SERVICE_UUID, FALLBACK_SERVICE]
+      });
+    }
+
+    this.model = this.device.name || 'GLM';
+    this.onStatus(`${this.model} trouvé — connexion…`);
+    this.device.addEventListener('gattserverdisconnected', () => this._onDisconnect());
+
+    this.server = await this.device.gatt.connect();
+    this.onStatus('GATT connecté — découverte des services…');
+
+    // Essai service Bosch propriétaire d'abord
+    let service = null;
+    let useFallback = false;
+    try {
+      service = await this.server.getPrimaryService(BOSCH_SERVICE_UUID);
+    } catch {
+      try {
+        service = await this.server.getPrimaryService(FALLBACK_SERVICE);
+        useFallback = true;
+      } catch {
+        throw new Error('Service Bosch GLM introuvable. Vérifiez que le télémètre est en mode Bluetooth actif.');
+      }
+    }
+
+    const measureUUID = useFallback ? FALLBACK_CHAR : BOSCH_MEASURE_CHAR_UUID;
+    this.measureChar = await service.getCharacteristic(measureUUID);
+
+    if (!useFallback) {
+      try {
+        this.cmdChar = await service.getCharacteristic(BOSCH_CMD_CHAR_UUID);
+      } catch { /* optionnel */ }
+    }
+
+    await this.measureChar.startNotifications();
+    this.measureChar.addEventListener('characteristicvaluechanged', (e) => {
+      this._parsePacket(e.target.value);
+    });
+
+    this.connected = true;
+    this.onStatus(`✓ ${this.model} connecté${useFallback ? ' (mode compat.)' : ''}`);
+    return this.model;
+  }
+
+  _parsePacket(dataView) {
+    // Protocole Bosch GLM BLE :
+    // Paquet typique : [0x03, 0x04, LSB, byte2, MSB, unit_byte, ...]
+    // Distance en millimètres, signé 32-bit little-endian à partir de l'octet 2
+    // Unit byte : 0x00 = mm, 0x02 = inch
+    try {
+      const bytes = new Uint8Array(dataView.buffer);
+
+      if (bytes.length < 5) return;
+
+      // Header check — paquet mesure commence par 0x03 ou 0x04
+      let offset = 0;
+      if (bytes[0] === 0x03 || bytes[0] === 0x04) offset = 2;
+
+      const raw = dataView.getInt32(offset, true); // little-endian
+      if (raw === 0 || raw < -1000 || raw > 200000) return; // sanity check (0–200 m)
+
+      const distanceM = raw / 1000.0;
+      const unitByte  = bytes.length > offset + 4 ? bytes[offset + 4] : 0;
+      const unit      = unitByte === 0x02 ? 'in' : 'm';
+
+      this.onMeasure({ distance: distanceM, unit, raw: bytes });
+    } catch (e) {
+      // Paquet malformé — ignore
+    }
+  }
+
+  async triggerMeasure() {
+    // Commande de déclenchement à distance (optionnel selon firmware)
+    if (!this.cmdChar) return false;
+    try {
+      const cmd = new Uint8Array([0x01, 0x00]);
+      await this.cmdChar.writeValue(cmd);
+      return true;
+    } catch { return false; }
+  }
+
+  async disconnect() {
+    if (this.measureChar) {
+      try { await this.measureChar.stopNotifications(); } catch {}
+    }
+    if (this.device?.gatt?.connected) {
+      this.device.gatt.disconnect();
+    }
+    this.connected = false;
+    this.onStatus('Déconnecté');
+  }
+
+  _onDisconnect() {
+    this.connected = false;
+    this.onStatus('⚠ Connexion perdue — reconnexion…');
+    // Auto-reconnect après 2s
+    setTimeout(() => {
+      if (!this.connected && this.device) {
+        this.device.gatt.connect()
+          .then(s => { this.server = s; this.connected = true; this.onStatus(`✓ ${this.model} reconnecté`); })
+          .catch(() => this.onStatus('Reconnexion échouée — retappez Connecter'));
+      }
+    }, 2000);
+  }
+}
+
+
+// === geometry.js ===
+// Géométrie — conversion polaire → cartésien + calculs de plan
+
+function polarToXY(distanceM, angleDeg) {
+  // Convention : 0° = Nord (haut), sens horaire
+  // On convertit en mathématique standard pour canvas
+  const rad = (90 - angleDeg) * Math.PI / 180;
+  return {
+    x: distanceM * Math.cos(rad),
+    y: distanceM * Math.sin(rad)
+  };
+}
+
+function computeArea(points) {
+  // Formule du lacet (Shoelace)
+  if (points.length < 3) return 0;
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const j = (i + 1) % points.length;
+    area += points[i].x * points[j].y;
+    area -= points[j].x * points[i].y;
+  }
+  return Math.abs(area) / 2;
+}
+
+function computePerimeter(points) {
+  if (points.length < 2) return 0;
+  let perim = 0;
+  for (let i = 0; i < points.length; i++) {
+    const j = (i + 1) % points.length;
+    const dx = points[j].x - points[i].x;
+    const dy = points[j].y - points[i].y;
+    perim += Math.sqrt(dx * dx + dy * dy);
+  }
+  return perim;
+}
+
+function segmentLength(p1, p2) {
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function exportSVG(points, projectName = 'Pièce') {
+  if (!points.length) return null;
+  const pad = 60;
+  const xs = points.map(p => p.x).concat([0]);
+  const ys = points.map(p => p.y).concat([0]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const rangeX = maxX - minX || 1, rangeY = maxY - minY || 1;
+  const scale = Math.min(600 / rangeX, 500 / rangeY);
+  const W = rangeX * scale + 2 * pad;
+  const H = rangeY * scale + 2 * pad;
+  const toX = x => ((x - minX) * scale + pad).toFixed(2);
+  const toY = y => ((maxY - y) * scale + pad).toFixed(2);
+  const area = computeArea(points);
+  const perim = computePerimeter(points);
+
+  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(p.x)},${toY(p.y)}`).join(' ') + ' Z';
+
+  let svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W.toFixed(0)}" height="${H.toFixed(0) + 60}" viewBox="0 0 ${W.toFixed(0)} ${(H + 60).toFixed(0)}">
+<style>text{font-family:system-ui,sans-serif}</style>
+<rect width="100%" height="100%" fill="white"/>
+<!-- Grille -->
+`;
+
+  // Grille métrique
+  const gridStep = rangeX > 10 ? 2 : rangeX > 5 ? 1 : 0.5;
+  const gx0 = Math.floor(minX / gridStep) * gridStep;
+  for (let gx = gx0; gx <= maxX + gridStep; gx += gridStep) {
+    const sx = toX(gx);
+    svg += `<line x1="${sx}" y1="${pad}" x2="${sx}" y2="${H - pad}" stroke="#e0e0e0" stroke-width="0.5"/>
+<text x="${sx}" y="${H - pad + 14}" text-anchor="middle" font-size="9" fill="#999">${gx.toFixed(1)}m</text>\n`;
+  }
+  const gy0 = Math.floor(minY / gridStep) * gridStep;
+  for (let gy = gy0; gy <= maxY + gridStep; gy += gridStep) {
+    const sy = toY(gy);
+    svg += `<line x1="${pad}" y1="${sy}" x2="${W - pad}" y2="${sy}" stroke="#e0e0e0" stroke-width="0.5"/>
+<text x="${pad - 4}" y="${sy}" text-anchor="end" dominant-baseline="middle" font-size="9" fill="#999">${gy.toFixed(1)}m</text>\n`;
+  }
+
+  // Plan
+  svg += `<path d="${pathD}" fill="#EBF4FF" stroke="#185FA5" stroke-width="2" stroke-linejoin="round"/>\n`;
+
+  // Dimensions des segments
+  for (let i = 0; i < points.length; i++) {
+    const j = (i + 1) % points.length;
+    const mx = ((parseFloat(toX(points[i].x)) + parseFloat(toX(points[j].x))) / 2).toFixed(1);
+    const my = ((parseFloat(toY(points[i].y)) + parseFloat(toY(points[j].y))) / 2).toFixed(1);
+    const len = segmentLength(points[i], points[j]);
+    svg += `<rect x="${(parseFloat(mx) - 18).toFixed(1)}" y="${(parseFloat(my) - 8).toFixed(1)}" width="36" height="13" rx="3" fill="white" fill-opacity="0.85"/>
+<text x="${mx}" y="${my}" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="500" fill="#185FA5">${len.toFixed(2)}m</text>\n`;
+  }
+
+  // Points
+  const COLORS = ['#185FA5','#1D9E75','#D85A30','#D4537E','#7F77DD','#BA7517'];
+  points.forEach((p, i) => {
+    const color = COLORS[i % COLORS.length];
+    svg += `<circle cx="${toX(p.x)}" cy="${toY(p.y)}" r="5" fill="${color}" stroke="white" stroke-width="1.5"/>
+<text x="${(parseFloat(toX(p.x)) + 9).toFixed(1)}" y="${(parseFloat(toY(p.y)) - 4).toFixed(1)}" font-size="11" font-weight="bold" fill="${color}">${p.label}</text>
+<text x="${(parseFloat(toX(p.x)) + 9).toFixed(1)}" y="${(parseFloat(toY(p.y)) + 8).toFixed(1)}" font-size="8" fill="#888">${p.distance.toFixed(3)}m @ ${p.angle.toFixed(1)}°</text>\n`;
+  });
+
+  // Trépied
+  const ox = toX(0), oy = toY(0);
+  svg += `<circle cx="${ox}" cy="${oy}" r="7" fill="#D85A30" stroke="white" stroke-width="2"/>
+<text x="${(parseFloat(ox) + 11).toFixed(1)}" y="${oy}" dominant-baseline="middle" font-size="10" font-weight="bold" fill="#993C1D">Trépied</text>\n`;
+
+  // Légende bas
+  svg += `<rect x="0" y="${H}" width="${W.toFixed(0)}" height="60" fill="#f8f8f8"/>
+<text x="${pad}" y="${H + 18}" font-size="13" font-weight="600" fill="#1a1a1a">${projectName}</text>
+<text x="${pad}" y="${H + 34}" font-size="10" fill="#555">Superficie : ${area.toFixed(2)} m²   Périmètre : ${perim.toFixed(2)} m   Points : ${points.length}</text>
+<text x="${pad}" y="${H + 50}" font-size="9" fill="#999">Généré par LaserMapper PWA — ${new Date().toLocaleDateString('fr-CA')}</text>\n`;
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function exportCSV(points) {
+  let csv = 'Étiquette,Distance(m),Angle(°),X(m),Y(m)\n';
+  csv += 'Trépied,0.000,0.0,0.0000,0.0000\n';
+  points.forEach(p => {
+    csv += `${p.label},${p.distance.toFixed(4)},${p.angle.toFixed(2)},${p.x.toFixed(4)},${p.y.toFixed(4)}\n`;
+  });
+  return csv;
+}
+
+function exportDXF(points) {
+  // DXF minimal (AutoCAD R12 ASCII) — LWPOLYLINE fermée
+  let dxf = `0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n`;
+  dxf += `0\nLWPOLYLINE\n8\nPLAN\n70\n1\n90\n${points.length}\n`;
+  points.forEach(p => {
+    dxf += `10\n${p.x.toFixed(4)}\n20\n${p.y.toFixed(4)}\n`;
+  });
+  dxf += `0\n`;
+  // Trépied comme point
+  dxf += `0\nPOINT\n8\nTREPIED\n10\n0.0000\n20\n0.0000\n`;
+  // Labels
+  points.forEach(p => {
+    dxf += `0\nTEXT\n8\nETIQUETTES\n10\n${(p.x + 0.05).toFixed(4)}\n20\n${(p.y + 0.05).toFixed(4)}\n40\n0.1\n1\n${p.label}\n`;
+  });
+  dxf += `0\nENDSEC\n0\nEOF\n`;
+  return dxf;
+}
+
+
+// === draw.js ===
+// Moteur de rendu canvas 2D
+
+const COLORS = ['#185FA5','#1D9E75','#D85A30','#D4537E','#7F77DD','#BA7517','#639922','#993556'];
+
+function getColor(index) {
+  return COLORS[index % COLORS.length];
+}
+
+function drawPlan(canvas, points, options = {}) {
+  const {
+    mode = 'walls',       // 'points' | 'walls' | 'filled'
+    darkMode = false,
+    showDimensions = true,
+    showGrid = true,
+    pendingAngle = null   // ligne de visée en cours (degrés)
+  } = options;
+
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  // Thème
+  const theme = {
+    grid:   darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)',
+    gridLbl:darkMode ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.4)',
+    axis:   darkMode ? 'rgba(255,255,255,0.2)'  : 'rgba(0,0,0,0.15)',
+    wall:   '#185FA5',
+    fill:   darkMode ? 'rgba(55,138,221,0.18)'  : 'rgba(24,95,165,0.1)',
+    dim:    darkMode ? '#7ab8f5'                 : '#185FA5',
+    origin: '#D85A30',
+    text:   darkMode ? '#f0f0f0' : '#1a1a1a',
+    sight:  'rgba(255,180,0,0.6)'
+  };
+
+  const pad = 40 * dpr;
+  const allX = points.map(p => p.x).concat([0]);
+  const allY = points.map(p => p.y).concat([0]);
+  const minX = Math.min(...allX), maxX = Math.max(...allX);
+  const minY = Math.min(...allY), maxY = Math.max(...allY);
+  const rangeX = maxX - minX || 5;
+  const rangeY = maxY - minY || 5;
+  const scaleX = (W - 2 * pad) / rangeX;
+  const scaleY = (H - 2 * pad) / rangeY;
+  const scale  = Math.min(scaleX, scaleY) * 0.82;
+  const offX   = W / 2 - ((minX + maxX) / 2) * scale;
+  const offY   = H / 2 + ((minY + maxY) / 2) * scale;
+
+  const sx = x  =>  x * scale + offX;
+  const sy = y  => -y * scale + offY;
+
+  // Grille
+  if (showGrid) {
+    const gridStep = scale / dpr > 80 ? 0.5 : scale / dpr > 40 ? 1 : 2;
+    ctx.strokeStyle = theme.grid;
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([]);
+    const gx0 = Math.floor(minX / gridStep) * gridStep;
+    for (let gx = gx0; gx <= maxX + gridStep; gx += gridStep) {
+      ctx.beginPath(); ctx.moveTo(sx(gx), 0); ctx.lineTo(sx(gx), H); ctx.stroke();
+      ctx.fillStyle = theme.gridLbl;
+      ctx.font = `${9 * dpr}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.fillText(gx.toFixed(1) + 'm', sx(gx), H - 6 * dpr);
+    }
+    const gy0 = Math.floor(minY / gridStep) * gridStep;
+    for (let gy = gy0; gy <= maxY + gridStep; gy += gridStep) {
+      ctx.beginPath(); ctx.moveTo(0, sy(gy)); ctx.lineTo(W, sy(gy)); ctx.stroke();
+      ctx.fillStyle = theme.gridLbl;
+      ctx.font = `${9 * dpr}px system-ui`;
+      ctx.textAlign = 'right';
+      ctx.fillText(gy.toFixed(1), pad - 2, sy(gy) - 2 * dpr);
+    }
+  }
+
+  // Axes origine
+  ctx.strokeStyle = theme.axis;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4 * dpr, 4 * dpr]);
+  ctx.beginPath(); ctx.moveTo(sx(0) - 12 * dpr, sy(0)); ctx.lineTo(sx(0) + 12 * dpr, sy(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx(0), sy(0) - 12 * dpr); ctx.lineTo(sx(0), sy(0) + 12 * dpr); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Ligne de visée (angle en attente)
+  if (pendingAngle !== null) {
+    const rad = (90 - pendingAngle) * Math.PI / 180;
+    const len = Math.max(rangeX, rangeY) * scale * 1.5;
+    ctx.strokeStyle = theme.sight;
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.setLineDash([6 * dpr, 4 * dpr]);
+    ctx.beginPath();
+    ctx.moveTo(sx(0), sy(0));
+    ctx.lineTo(sx(0) + Math.cos(rad) * len, sy(0) - Math.sin(rad) * len);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Contour
+  if (points.length > 1) {
+    if (mode === 'filled' && points.length > 2) {
+      ctx.beginPath();
+      ctx.moveTo(sx(points[0].x), sy(points[0].y));
+      for (let i = 1; i < points.length; i++) ctx.lineTo(sx(points[i].x), sy(points[i].y));
+      ctx.closePath();
+      ctx.fillStyle = theme.fill;
+      ctx.fill();
+    }
+    if (mode !== 'points') {
+      ctx.strokeStyle = theme.wall;
+      ctx.lineWidth = 2 * dpr;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx(points[0].x), sy(points[0].y));
+      for (let i = 1; i < points.length; i++) ctx.lineTo(sx(points[i].x), sy(points[i].y));
+      if (mode === 'filled') ctx.closePath();
+      ctx.stroke();
+    }
+
+    // Dimensions segments
+    if (showDimensions && mode !== 'points') {
+      const n = mode === 'walls' ? points.length - 1 : points.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % points.length;
+        const ax = sx(points[i].x), ay = sy(points[i].y);
+        const bx = sx(points[j].x), by = sy(points[j].y);
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const len = segmentLength(points[i], points[j]);
+        const fs = 10 * dpr;
+        ctx.font = `${fs}px system-ui`;
+        const tw = ctx.measureText(len.toFixed(2) + 'm').width;
+        ctx.fillStyle = darkMode ? 'rgba(20,20,30,0.75)' : 'rgba(255,255,255,0.85)';
+        ctx.beginPath();
+        ctx.roundRect(mx - tw / 2 - 4, my - fs / 2 - 3, tw + 8, fs + 6, 3);
+        ctx.fill();
+        ctx.fillStyle = theme.dim;
+        ctx.textAlign = 'center';
+        ctx.fillText(len.toFixed(2) + 'm', mx, my + fs / 2 - 1);
+      }
+    }
+  }
+
+  // Points relevés
+  points.forEach((p, i) => {
+    const px = sx(p.x), py = sy(p.y);
+    const color = getColor(i);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(px, py, 5 * dpr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = darkMode ? '#1a1a2e' : '#ffffff';
+    ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = `bold ${12 * dpr}px system-ui`;
+    ctx.textAlign = 'left';
+    ctx.fillText(p.label, px + 8 * dpr, py - 5 * dpr);
+  });
+
+  // Trépied (origine)
+  const ox = sx(0), oy = sy(0);
+  ctx.fillStyle = theme.origin;
+  ctx.beginPath(); ctx.arc(ox, oy, 7 * dpr, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = darkMode ? '#1a1a2e' : '#ffffff';
+  ctx.lineWidth = 2 * dpr; ctx.stroke();
+
+  // Nord (flèche)
+  ctx.strokeStyle = theme.axis;
+  ctx.lineWidth = 1.5 * dpr;
+  ctx.fillStyle = theme.gridLbl;
+  ctx.font = `bold ${10 * dpr}px system-ui`;
+  ctx.textAlign = 'center';
+  const nx = W - 20 * dpr, ny = 28 * dpr;
+  ctx.beginPath();
+  ctx.moveTo(nx, ny + 8 * dpr); ctx.lineTo(nx, ny - 8 * dpr);
+  ctx.moveTo(nx - 4 * dpr, ny - 4 * dpr); ctx.lineTo(nx, ny - 10 * dpr); ctx.lineTo(nx + 4 * dpr, ny - 4 * dpr);
+  ctx.stroke();
+  ctx.fillText('N', nx, ny + 20 * dpr);
+}
+
+
+</script>
+<script>
+
+
+// ─── État ────────────────────────────────────────
+let points   = [];
+let mode     = 'walls';
+let glm      = null;
+let labelIdx = 65; // 'A'
+let simAngle = 0;
+
+let settings = {
+  model: 'GLM-165C', unit: 'm', showDims: true, showGrid: true
+};
+
+// ─── Init ─────────────────────────────────────────
+loadSettings();
+loadCurrentProject();
+renderPointList();
+updateStats();
+resizeCanvas();
+draw();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ─── Navigation ────────────────────────────────────
+window.showTab = function(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['releve','plan','projets','reglages'][i]===id);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-'+id).classList.add('active');
+  if (id==='plan') { resizeCanvas(); draw(); }
+  if (id==='projets') renderProjects();
+};
+
+// ─── Bluetooth ─────────────────────────────────────
+window.handleBT = async function() {
+  if (glm && glm.connected) { await glm.disconnect(); glm=null; setBTUI(false); return; }
+  try {
+    glm = new BoschGLM(
+      ({distance, unit}) => onMeasure(distance, unit),
+      msg => { showToast(msg); setBTLabel(msg); }
+    );
+    setBTUI('scan');
+    const model = await glm.connect();
+    document.getElementById('model-badge').textContent = model;
+    document.getElementById('model-badge').style.display = '';
+    setBTUI(true);
+  } catch(e) {
+    setBTUI(false);
+    showToast('⚠ ' + (e.message || 'Bluetooth refusé'));
+    glm = null;
+  }
+};
+
+function onMeasure(distance, unit) {
+  // Flash
+  const flash = document.getElementById('measure-flash');
+  document.getElementById('flash-dist').textContent = distance.toFixed(3);
+  document.getElementById('flash-unit').textContent = unit;
+  flash.classList.add('show');
+  setTimeout(() => flash.classList.remove('show'), 3000);
+  // Pré-remplir distance
+  document.getElementById('inp-dist').value = distance.toFixed(3);
+  document.getElementById('inp-lbl').value = String.fromCharCode(labelIdx);
+  showToast('📏 ' + distance.toFixed(3) + ' ' + unit + ' reçu');
+}
+
+function setBTUI(state) {
+  const dot = document.getElementById('bt-dot');
+  const lbl = document.getElementById('bt-label');
+  const badge = document.getElementById('model-badge');
+  dot.className = state === 'scan' ? 'scan' : state ? 'on' : '';
+  lbl.textContent = state === 'scan' ? 'Connexion…' : state ? 'Connecté' : 'Connecter';
+  if (!state) badge.style.display = 'none';
+}
+function setBTLabel(msg) { document.getElementById('bt-label').textContent = msg.slice(0,20); }
+
+// ─── Points ────────────────────────────────────────
+window.addPoint = function() {
+  const d = parseFloat(document.getElementById('inp-dist').value);
+  const a = parseFloat(document.getElementById('inp-angle').value);
+  const lbl = document.getElementById('inp-lbl').value.trim() || String.fromCharCode(labelIdx);
+  if (isNaN(d) || d <= 0 || d > 165) { showToast('⚠ Distance invalide'); return; }
+  if (isNaN(a) || a < 0 || a >= 360)  { showToast('⚠ Angle 0–359.9°'); return; }
+  const {x, y} = polarToXY(d, a);
+  points.push({ label: lbl, distance: d, angle: a, x, y });
+  labelIdx = 65 + (points.length % 26);
+  document.getElementById('inp-dist').value = '';
+  document.getElementById('inp-lbl').value = '';
+  renderPointList(); updateStats(); draw();
+  showToast('✓ Point ' + lbl + ' ajouté');
+  saveCurrentProject();
+};
+
+window.removePoint = function(i) {
+  points.splice(i, 1);
+  labelIdx = 65 + (points.length % 26);
+  renderPointList(); updateStats(); draw(); saveCurrentProject();
+};
+
+window.undoLast = function() {
+  if (!points.length) return;
+  points.pop();
+  labelIdx = 65 + (points.length % 26);
+  renderPointList(); updateStats(); draw(); saveCurrentProject();
+  showToast('↩ Dernier point supprimé');
+};
+
+window.clearAll = function() {
+  if (points.length && !confirm('Effacer tous les points ?')) return;
+  points = []; labelIdx = 65; simAngle = 0;
+  renderPointList(); updateStats(); draw(); saveCurrentProject();
+};
+
+window.simulateMeasure = function() {
+  const d = (1.2 + Math.random() * 4.5).toFixed(3);
+  const a = (simAngle % 360).toFixed(1);
+  simAngle += Math.floor(22 + Math.random() * 38);
+  document.getElementById('inp-dist').value = d;
+  document.getElementById('inp-angle').value = a;
+  document.getElementById('inp-lbl').value = String.fromCharCode(labelIdx);
+  showToast('GLM sim → ' + d + 'm @ ' + a + '°');
+};
+
+// ─── Rendu liste ───────────────────────────────────
+function renderPointList() {
+  const el = document.getElementById('pt-list');
+  document.getElementById('pt-count').textContent = points.length;
+  if (!points.length) {
+    el.innerHTML = '<p style="font-size:13px;color:var(--muted)">Aucun point. Connectez le GLM ou saisissez manuellement.</p>';
+    return;
+  }
+  el.innerHTML = points.map((p, i) => `
+    <div class="pt-item">
+      <div class="pt-color" style="background:${getColor(i)}"></div>
+      <span class="pt-lbl" style="color:${getColor(i)}">${p.label}</span>
+      <div class="pt-data">
+        ${p.distance.toFixed(3)} m @ ${p.angle.toFixed(1)}°
+        <div class="pt-coords">X: ${p.x.toFixed(3)}, Y: ${p.y.toFixed(3)}</div>
+      </div>
+      <button class="pt-del" onclick="removePoint(${i})">✕</button>
+    </div>`).join('');
+}
+
+// ─── Stats ────────────────────────────────────────
+function updateStats() {
+  document.getElementById('s-pts').textContent = points.length;
+  if (points.length >= 3) {
+    document.getElementById('s-area').textContent  = computeArea(points).toFixed(2);
+    document.getElementById('s-perim').textContent = computePerimeter(points).toFixed(2);
+  } else {
+    document.getElementById('s-area').textContent  = '—';
+    document.getElementById('s-perim').textContent = '—';
+  }
+}
+
+// ─── Canvas ───────────────────────────────────────
+function resizeCanvas() {
+  const cv = document.getElementById('plan-cv');
+  const wrap = document.getElementById('canvas-wrap');
+  const dpr = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth || 340;
+  const h = Math.round(w * 0.75);
+  cv.width  = w * dpr;
+  cv.height = h * dpr;
+  cv.style.width  = w + 'px';
+  cv.style.height = h + 'px';
+}
+
+function draw() {
+  const cv = document.getElementById('plan-cv');
+  if (!cv.width) resizeCanvas();
+  const dark = window.matchMedia('(prefers-color-scheme:dark)').matches;
+  drawPlan(cv, points, {
+    mode, darkMode: dark,
+    showDimensions: settings.showDims,
+    showGrid: settings.showGrid
+  });
+}
+window.draw = draw;
+
+window.setMode = function(m) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('m-'+m).classList.add('active');
+  draw();
+};
+
+window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+
+// ─── Export ───────────────────────────────────────
+window.doExport = function(fmt) {
+  if (!points.length) { showToast('Aucun point à exporter'); return; }
+  const name = document.getElementById('proj-name').value || 'Pièce';
+  let content, mime, ext;
+  if (fmt === 'svg') {
+    content = exportSVG(points, name); mime = 'image/svg+xml'; ext = 'svg';
+  } else if (fmt === 'csv') {
+    content = exportCSV(points); mime = 'text/csv'; ext = 'csv';
+  } else {
+    content = exportDXF(points); mime = 'application/dxf'; ext = 'dxf';
+  }
+  const blob = new Blob([content], {type: mime});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name.replace(/\s+/g,'_') + '.' + ext;
+  a.click();
+  showToast('✓ ' + ext.toUpperCase() + ' exporté');
+};
+
+// ─── Projets (localStorage) ───────────────────────
+window.saveProject = function() {
+  const name = document.getElementById('proj-name').value.trim() || 'Pièce';
+  const projects = JSON.parse(localStorage.getItem('lm-projects') || '[]');
+  const existing = projects.findIndex(p => p.name === name);
+  const proj = { name, points, savedAt: new Date().toISOString() };
+  if (existing >= 0) projects[existing] = proj; else projects.unshift(proj);
+  localStorage.setItem('lm-projects', JSON.stringify(projects));
+  showToast('✓ "' + name + '" sauvegardé');
+};
+
+function saveCurrentProject() {
+  localStorage.setItem('lm-current', JSON.stringify(points));
+}
+function loadCurrentProject() {
+  try { points = JSON.parse(localStorage.getItem('lm-current') || '[]'); } catch { points = []; }
+  labelIdx = 65 + (points.length % 26);
+}
+
+function renderProjects() {
+  const el = document.getElementById('proj-list');
+  const projects = JSON.parse(localStorage.getItem('lm-projects') || '[]');
+  if (!projects.length) { el.innerHTML = '<p style="font-size:13px;color:var(--muted)">Aucun projet sauvegardé.</p>'; return; }
+  el.innerHTML = projects.map((p, i) => `
+    <div class="proj-item" onclick="loadProject(${i})">
+      <div class="proj-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </div>
+      <div class="proj-info">
+        <div class="proj-name">${p.name}</div>
+        <div class="proj-meta">${p.points.length} points · ${new Date(p.savedAt).toLocaleDateString('fr-CA')}</div>
+      </div>
+      <button onclick="event.stopPropagation();deleteProject(${i})" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px">×</button>
+    </div>`).join('');
+}
+
+window.loadProject = function(i) {
+  const projects = JSON.parse(localStorage.getItem('lm-projects') || '[]');
+  points = projects[i].points;
+  document.getElementById('proj-name').value = projects[i].name;
+  labelIdx = 65 + (points.length % 26);
+  renderPointList(); updateStats(); draw();
+  showTab('releve');
+  showToast('✓ "' + projects[i].name + '" chargé');
+};
+
+window.deleteProject = function(i) {
+  const projects = JSON.parse(localStorage.getItem('lm-projects') || '[]');
+  if (!confirm('Supprimer "' + projects[i].name + '" ?')) return;
+  projects.splice(i, 1);
+  localStorage.setItem('lm-projects', JSON.stringify(projects));
+  renderProjects();
+};
+
+// ─── Réglages ────────────────────────────────────
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('lm-settings') || '{}');
+    Object.assign(settings, s);
+  } catch {}
+  document.getElementById('sel-model').value = settings.model;
+  document.getElementById('sel-unit').value   = settings.unit;
+  document.getElementById('tog-dims').checked = settings.showDims;
+  document.getElementById('tog-grid').checked = settings.showGrid;
+}
+window.saveSettings = function() {
+  localStorage.setItem('lm-settings', JSON.stringify(settings));
+};
+
+// ─── Toast ────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+window.showToast = showToast;
+
+</script>
+
+</body>
+</html>
